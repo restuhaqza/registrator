@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/gliderlabs/registrator/bridge"
-	"github.com/samuel/go-zookeeper/zk"
+	"github.com/go-zookeeper/zk"
 )
 
 func init() {

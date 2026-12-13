@@ -148,6 +148,9 @@ Using the prefix from the Registry URI, service definitions are stored as:
 Etcd works similar to Consul KV, except supports service TTLs. It also currently
 doesn't support service attributes/tags.
 
+Registrator uses the etcd v2 API. etcd 3.5 only serves it with `--enable-v2`,
+and etcd 3.6 and later removed it.
+
 If no address and port is specified, it will default to `127.0.0.1:2379`.
 
 Using the prefix from the Registry URI, service definitions are stored as:

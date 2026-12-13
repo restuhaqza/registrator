@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/gliderlabs/registrator/bridge"
@@ -191,5 +192,61 @@ func (r *EtcdAdapter) Refresh(service *bridge.Service) error {
 }
 
 func (r *EtcdAdapter) Services() ([]*bridge.Service, error) {
-	return []*bridge.Service{}, nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if err := r.connect(); err != nil {
+		return []*bridge.Service{}, err
+	}
+
+	prefix := r.path + "/"
+	services := make([]*bridge.Service, 0)
+
+	if r.mode == modeV3 {
+		kvs, err := r.v3.List(prefix)
+		if err != nil {
+			return []*bridge.Service{}, err
+		}
+		for _, kv := range kvs {
+			services = appendService(services, prefix, kv.Key, kv.Value)
+		}
+		return services, nil
+	}
+
+	r.syncV2Cluster()
+	kvs, err := r.v2.List(prefix)
+	if err != nil {
+		return []*bridge.Service{}, err
+	}
+	for _, kv := range kvs {
+		services = appendService(services, prefix, kv.Key, kv.Value)
+	}
+	return services, nil
+}
+
+func appendService(services []*bridge.Service, prefix, key, value string) []*bridge.Service {
+	relative := strings.TrimPrefix(key, prefix)
+	slash := strings.LastIndex(relative, "/")
+	if slash < 1 || slash == len(relative)-1 {
+		log.Println("etcd: ignoring service with an unexpected key:", key)
+		return services
+	}
+
+	host, portString, err := net.SplitHostPort(value)
+	if err != nil {
+		log.Println("etcd: ignoring service with an invalid address:", key, value)
+		return services
+	}
+	port, err := strconv.Atoi(portString)
+	if err != nil {
+		log.Println("etcd: ignoring service with an invalid port:", key, value)
+		return services
+	}
+
+	return append(services, &bridge.Service{
+		ID:   relative[slash+1:],
+		Name: relative[:slash],
+		IP:   host,
+		Port: port,
+	})
 }

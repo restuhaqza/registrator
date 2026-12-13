@@ -32,8 +32,16 @@ func (f *Factory) New(uri *url.URL) bridge.RegistryAdapter {
 	return &ZkAdapter{client: c, path: uri.Path}
 }
 
+type zkClient interface {
+	Exists(path string) (bool, *zk.Stat, error)
+	Create(path string, data []byte, flags int32, acl []zk.ACL) (string, error)
+	Set(path string, data []byte, version int32) (*zk.Stat, error)
+	Delete(path string, version int32) error
+	Children(path string) ([]string, *zk.Stat, error)
+}
+
 type ZkAdapter struct {
-	client *zk.Conn
+	client zkClient
 	path   string
 }
 
@@ -52,38 +60,61 @@ func (r *ZkAdapter) Register(service *bridge.Service) error {
 	publicPortString := strconv.Itoa(service.Port)
 	acl := zk.WorldACL(zk.PermAll)
 	basePath := r.path + "/" + service.Name
-	if (r.path == "/") {
+	if r.path == "/" {
 		basePath = r.path + service.Name
 	}
+
+	if err := r.ensureBasePath(basePath, acl); err != nil {
+		return err
+	}
+
+	zbody := &ZnodeBody{Name: service.Name, IP: service.IP, PublicPort: service.Port, PrivatePort: privatePort, Tags: service.Tags, Attrs: service.Attrs, ContainerID: service.Origin.ContainerHostname}
+	body, err := json.Marshal(zbody)
+	if err != nil {
+		log.Println("zookeeper: failed to json encode service body:", err)
+		return err
+	}
+
+	path := basePath + "/" + service.IP + ":" + publicPortString
+	exists, _, err := r.client.Exists(path)
+	if err != nil {
+		log.Println("zookeeper: error checking if service exists:", err)
+		return err
+	}
+	if exists {
+		_, err = r.client.Set(path, body, -1)
+	} else {
+		_, err = r.client.Create(path, body, 1, acl)
+		if err == zk.ErrNodeExists {
+			_, err = r.client.Set(path, body, -1)
+		}
+	}
+	if err != nil {
+		log.Println("zookeeper: failed to register service at path '"+path+"':", err)
+	}
+	return err
+}
+
+func (r *ZkAdapter) ensureBasePath(basePath string, acl []zk.ACL) error {
 	exists, _, err := r.client.Exists(basePath)
 	if err != nil {
-		log.Println("zookeeper: error checking if exists: ", err)
-	} else {
-		if !exists {
-			_, err := r.client.Create(basePath, []byte{}, 0, acl)
-			if err != nil {
-				log.Println("zookeeper: failed to create base service node at path '" + basePath + "': ", err)
-			}
-		} // create base path for the service name if it missing
-		zbody := &ZnodeBody{Name: service.Name, IP: service.IP, PublicPort: service.Port, PrivatePort: privatePort, Tags: service.Tags, Attrs: service.Attrs, ContainerID: service.Origin.ContainerHostname}
-		body, err := json.Marshal(zbody)
-		if err != nil {
-			log.Println("zookeeper: failed to json encode service body: ", err)
-		} else {
-			path := basePath + "/" + service.IP + ":" + publicPortString
-			_, err = r.client.Create(path, body, 1, acl)
-			if err != nil {
-				log.Println("zookeeper: failed to register service at path '" + path + "': ", err)
-			} // create service path error check
-		} // json znode body creation check
-	} // service path exists error check
-	return err
+		log.Println("zookeeper: error checking if base path exists:", err)
+		return err
+	}
+	if exists {
+		return nil
+	}
+	if _, err := r.client.Create(basePath, []byte{}, 0, acl); err != nil && err != zk.ErrNodeExists {
+		log.Println("zookeeper: failed to create base service node at path '"+basePath+"':", err)
+		return err
+	}
+	return nil
 }
 
 func (r *ZkAdapter) Ping() error {
 	_, _, err := r.client.Exists("/")
 	if err != nil {
-		log.Println("zookeeper: error on ping check for Exists(/): ", err)
+		log.Println("zookeeper: error on ping check for Exists(/):", err)
 		return err
 	}
 	return nil
@@ -91,26 +122,29 @@ func (r *ZkAdapter) Ping() error {
 
 func (r *ZkAdapter) Deregister(service *bridge.Service) error {
 	basePath := r.path + "/" + service.Name
-	if (r.path == "/") {
+	if r.path == "/" {
 		basePath = r.path + service.Name
 	}
-	publicPortString := strconv.Itoa(service.Port)	
+	publicPortString := strconv.Itoa(service.Port)
 	servicePortPath := basePath + "/" + service.IP + ":" + publicPortString
-	// Delete the service-port znode
-	err := r.client.Delete(servicePortPath, -1) // -1 means latest version number
-	if err != nil {
-		log.Println("zookeeper: failed to deregister service port entry: ", err)
+
+	if err := r.client.Delete(servicePortPath, -1); err != nil && err != zk.ErrNoNode {
+		log.Println("zookeeper: failed to deregister service port entry:", err)
+		return err
 	}
-	// Check if all service-port znodes are removed.
+
 	children, _, err := r.client.Children(basePath)
+	if err != nil {
+		log.Println("zookeeper: failed to list service path:", err)
+		return err
+	}
 	if len(children) == 0 {
-		// Delete the service name znode
-		err := r.client.Delete(basePath, -1)
-		if err != nil {
-			log.Println("zookeeper: failed to delete service path: ", err)
+		if err := r.client.Delete(basePath, -1); err != nil && err != zk.ErrNoNode {
+			log.Println("zookeeper: failed to delete service path:", err)
+			return err
 		}
 	}
-	return err
+	return nil
 }
 
 func (r *ZkAdapter) Refresh(service *bridge.Service) error {

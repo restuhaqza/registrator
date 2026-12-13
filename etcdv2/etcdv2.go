@@ -52,6 +52,54 @@ func (c *Client) Set(key, value string, ttl uint64) error {
 	return err
 }
 
+// KeyValue is one key and its stored value.
+type KeyValue struct {
+	Key   string
+	Value string
+}
+
+// List returns every value stored under dir, recursively. A directory that
+// does not exist produces an empty list.
+func (c *Client) List(dir string) ([]KeyValue, error) {
+	body, err := c.do(http.MethodGet, keyPath(dir)+"?recursive=true", "")
+	if err != nil {
+		var status *StatusError
+		if errors.As(err, &status) && status.Code == http.StatusNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+
+	var response struct {
+		Node *node `json:"node"`
+	}
+	if err := json.Unmarshal(body, &response); err != nil {
+		return nil, err
+	}
+
+	var values []KeyValue
+	var walk func(*node)
+	walk = func(n *node) {
+		if n == nil {
+			return
+		}
+		if n.Value != nil {
+			values = append(values, KeyValue{Key: n.Key, Value: *n.Value})
+		}
+		for _, child := range n.Nodes {
+			walk(child)
+		}
+	}
+	walk(response.Node)
+	return values, nil
+}
+
+type node struct {
+	Key   string  `json:"key"`
+	Value *string `json:"value"`
+	Nodes []*node `json:"nodes"`
+}
+
 // Delete removes key. When recursive is true, a directory and everything
 // below it is removed.
 func (c *Client) Delete(key string, recursive bool) error {
@@ -162,8 +210,18 @@ func (c *Client) request(method, url, form string) (body []byte, retry bool, err
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return body, false, nil
 	}
-	return nil, resp.StatusCode >= 500,
-		fmt.Errorf("etcd: %s %s: %s: %s", method, url, resp.Status, errorMessage(body))
+	message := fmt.Sprintf("etcd: %s %s: %s: %s", method, url, resp.Status, errorMessage(body))
+	return nil, resp.StatusCode >= 500, &StatusError{Code: resp.StatusCode, Message: message}
+}
+
+// StatusError reports a non-2xx response from etcd.
+type StatusError struct {
+	Code    int
+	Message string
+}
+
+func (e *StatusError) Error() string {
+	return e.Message
 }
 
 func keyPath(key string) string {

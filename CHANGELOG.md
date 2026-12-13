@@ -1,6 +1,17 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Changed
+- Updated `go-dockerclient`, `consul/api`, `go-cleanhttp`, `testify`, `jsonparser` and their transitive dependencies
+- Build with Go 1.27.5, including the Docker images (`golang:1.27.5-alpine3.25`, `alpine:3.25`)
+- Replaced the unmaintained `coreos/go-etcd` clients with a built-in etcd v2 client
+- Replaced `samuel/go-zookeeper` with the maintained `go-zookeeper/zk` fork
+
+### Removed
+- The version update check, which queried the retired `usage.gliderlabs.io` DNS service; `--version` still prints the version
+- The unused `retry` helper and the `cenkalti/backoff` dependency
+
 ## [v7.4.0]() - 2021-09-22
 ### Fixed
 - Minor code styling changes

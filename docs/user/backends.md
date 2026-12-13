@@ -144,12 +144,17 @@ Using the prefix from the Registry URI, service definitions are stored as:
 ## Etcd
 
 	etcd://<address>:<port>/<prefix>
+	etcdv3://<address>:<port>/<prefix>
 
 Etcd works similar to Consul KV, except supports service TTLs. It also currently
 doesn't support service attributes/tags.
 
-Registrator uses the etcd v2 API. etcd 3.5 only serves it with `--enable-v2`,
-and etcd 3.6 and later removed it.
+`etcd://` uses the v2 API when the server still serves it, and falls back to the
+v3 API otherwise. `etcdv3://` always uses the v3 API, which is the only option on
+etcd 3.6 and later. TTLs use v2 key expiry or v3 leases respectively.
+
+The v3 path talks to the etcd HTTP JSON gateway, which etcd enables by default.
+Servers started with `--enable-grpc-gateway=false` cannot be used this way.
 
 If no address and port is specified, it will default to `127.0.0.1:2379`.
 

@@ -3,43 +3,77 @@
 Service registry bridge for Docker.
 
 [![CI](https://github.com/restuhaqza/registrator/actions/workflows/ci.yml/badge.svg)](https://github.com/restuhaqza/registrator/actions/workflows/ci.yml)
-[![Docker pulls](https://img.shields.io/docker/pulls/gliderlabs/registrator.svg)](https://hub.docker.com/r/gliderlabs/registrator/)
-[![IRC Channel](https://img.shields.io/badge/irc-%23gliderlabs-blue.svg)](https://kiwiirc.com/client/irc.freenode.net/#gliderlabs)
+[![Release](https://img.shields.io/github/v/release/restuhaqza/registrator)](https://github.com/restuhaqza/registrator/releases)
 <br /><br />
 
 Registrator automatically registers and deregisters services for any Docker
 container by inspecting containers as they come online. Registrator
-supports pluggable service registries, which currently includes
-[Consul](http://www.consul.io/), [etcd](https://github.com/coreos/etcd) and
-[SkyDNS 2](https://github.com/skynetservices/skydns/).
+supports pluggable service registries. This fork includes backends for:
 
-Full documentation available at http://gliderlabs.com/registrator
+- Consul's service catalog over `consul://`, `consul-tls://` and `consul-unix://`
+- Consul's key-value store over `consulkv://` and `consulkv-unix://`
+- etcd over `etcd://`, which uses the v2 API when the server still serves it
+  and the v3 API otherwise, and `etcdv3://`, which forces the v3 API
+- ZooKeeper over `zookeeper://`
+- SkyDNS 2 over `skydns2://`
+
+SkyDNS 2 is a dead end: its upstream project is unmaintained and the backend
+needs the etcd v2 API, which etcd 3.5 only serves with `--enable-v2` and etcd
+3.6 removed. The etcd v2 API is likewise gone from etcd 3.6 and later;
+`etcd://` falls back to v3 there, but `skydns2://` cannot work against those
+servers.
+
+## This Fork
+
+This is a maintained fork of
+[gliderlabs/registrator](https://github.com/gliderlabs/registrator), which is
+no longer maintained upstream. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md) and published on the
+[releases page](https://github.com/restuhaqza/registrator/releases).
+
+The module requires Go 1.26.10 or newer and pins the Go 1.27.5 toolchain. The
+image is built with `golang:1.27.5-alpine3.25` and runs on `alpine:3.25`.
+
+Consul is tested against 0.2.1 through 2.1.1, and registration and
+deregistration work across that range. Checks need a newer agent: HTTP and
+HTTPS checks and the initial check status on 0.5 or newer, TCP checks on 0.6,
+check deregistration on 0.7, HTTP check methods on 0.8.4, script and command
+checks on 1.0.0, gRPC checks on 1.0.5, and service metadata on 1.1.0. All
+current features need 1.1.0 or newer. 2.1.1 is the newest version verified;
+later releases are untested, and agents older than a feature's floor drop or
+reject the fields they do not know.
+
+The upstream user guide, which is not forked here, is at
+https://github.com/gliderlabs/registrator/tree/master/docs. The former
+`gliderlabs.com/registrator` site no longer resolves. Fork-specific behavior
+is documented in [docs/user/backends.md](docs/user/backends.md).
 
 ## Getting Registrator
 
-Get the latest release, master, or any version of Registrator via [Docker Hub](https://registry.hub.docker.com/u/gliderlabs/registrator/):
+Images for this fork are published to GitHub Container Registry:
 
-	$ docker pull gliderlabs/registrator:latest
+	$ docker pull ghcr.io/restuhaqza/registrator:latest
 
-Latest tag always points to the latest release. There is also a `:master` tag
-and version tags to pin to specific releases.
+`latest` follows the newest release, `master` tracks the default branch,
+`sha-<commit>` pins a build, and version tags such as `v7.5.0` pin a release.
+The GHCR package is private by default, so pulls need a token with
+`read:packages` until its visibility is changed.
 
-Images built from this fork are published to `ghcr.io/restuhaqza/registrator`
-with `master`, `sha-<commit>` and, for releases, `latest` and the version tag.
+The upstream image remains available as `gliderlabs/registrator` on Docker Hub.
 
 ## Using Registrator
 
-The quickest way to see Registrator in action is our
-[Quickstart](https://gliderlabs.com/registrator/latest/user/quickstart)
-tutorial. Otherwise, jump to the [Run
-Reference](https://gliderlabs.com/registrator/latest/user/run) in the User
-Guide. Typically, running Registrator looks like this:
+The quickest way to see Registrator in action is the upstream
+[Quickstart](https://github.com/gliderlabs/registrator/blob/master/docs/user/quickstart.md).
+Otherwise, jump to the upstream [Run
+Reference](https://github.com/gliderlabs/registrator/blob/master/docs/user/run.md).
+Typically, running this fork looks like this:
 
     $ docker run -d \
         --name=registrator \
         --net=host \
         --volume=/var/run/docker.sock:/tmp/docker.sock \
-        gliderlabs/registrator:latest \
+        ghcr.io/restuhaqza/registrator:latest \
           consul://localhost:8500
 
 ## CLI Options
@@ -47,28 +81,40 @@ Guide. Typically, running Registrator looks like this:
 Usage of /bin/registrator:
   /bin/registrator [options] <registry URI>
 
-  -cleanup=false: Remove dangling services
-  -deregister="always": Deregister exited services "always" or "on-success"
-  -explicit=false: Only register containers which have SERVICE_NAME label set
-  -internal=false: Use internal ports instead of published ones
-  -ip="": IP for ports mapped to the host
-  -resync=0: Frequency with which services are resynchronized
-  -retry-attempts=0: Max retry attempts to establish a connection with the backend. Use -1 for infinite retries
-  -retry-interval=2000: Interval (in millisecond) between retry-attempts.
-  -tags="": Append tags for all registered services (supports Go template)
-  -ttl=0: TTL for services (default is no expiry)
-  -ttl-refresh=0: Frequency with which service TTLs are refreshed
+  -cleanup
+    	Remove dangling services
+  -deregister string
+    	Deregister exited services "always" or "on-success" (default "always")
+  -explicit
+    	Only register containers which have SERVICE_NAME label set
+  -internal
+    	Use internal ports instead of published ones
+  -ip string
+    	IP for ports mapped to the host
+  -resync int
+    	Frequency with which services are resynchronized
+  -retry-attempts int
+    	Max retry attempts to establish a connection with the backend. Use -1 for infinite retries
+  -retry-interval int
+    	Interval (in millisecond) between retry-attempts. (default 2000)
+  -tags string
+    	Append tags for all registered services (supports Go template)
+  -ttl int
+    	TTL for services (default is no expiry)
+  -ttl-refresh int
+    	Frequency with which service TTLs are refreshed
+  -useIpFromLabel string
+    	Use IP which is stored in a label assigned to the container
 ```
 
 ## Contributing
 
 Pull requests are welcome! We recommend getting feedback before starting by
-opening a [GitHub issue](https://github.com/gliderlabs/registrator/issues) or
-discussing in [Slack](http://glider-slackin.herokuapp.com/).
+opening a [GitHub issue](https://github.com/restuhaqza/registrator/issues).
 
-Also check out our Developer Guide on [Contributing
-Backends](https://gliderlabs.com/registrator/latest/dev/backends) and [Staging
-Releases](https://gliderlabs.com/registrator/latest/dev/releases).
+Also check out the Developer Guide on [Contributing
+Backends](docs/dev/backends.md) and [Staging
+Releases](docs/dev/releases.md).
 
 ## Sponsors and Thanks
 
@@ -76,11 +122,8 @@ Big thanks to Weave for sponsoring, Michael Crosby for
 [skydock](https://github.com/crosbymichael/skydock), and the Consul mailing list
 for inspiration.
 
-For a full list of sponsors, see
-[SPONSORS](https://github.com/gliderlabs/registrator/blob/master/SPONSORS).
+For a full list of sponsors, see [SPONSORS](SPONSORS).
 
 ## License
 
 MIT
-
-<img src="https://ga-beacon.appspot.com/UA-58928488-2/registrator/readme?pixel" />

@@ -153,6 +153,9 @@ doesn't support service attributes/tags.
 v3 API otherwise. `etcdv3://` always uses the v3 API, which is the only option on
 etcd 3.6 and later. TTLs use v2 key expiry or v3 leases respectively.
 
+The v3 path talks to the etcd HTTP JSON gateway, which etcd enables by default.
+Servers started with `--enable-grpc-gateway=false` cannot be used this way.
+
 If no address and port is specified, it will default to `127.0.0.1:2379`.
 
 Using the prefix from the Registry URI, service definitions are stored as:

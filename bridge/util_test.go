@@ -1,7 +1,6 @@
 package bridge
 
 import (
-	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -51,9 +50,11 @@ func TestEscapedComma(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		results := recParseEscapedComma(c.Tag)
-		sort.Strings(c.Expected)
-		sort.Strings(results)
-		assert.EqualValues(t, c.Expected, results)
+		assert.EqualValues(t, c.Expected, recParseEscapedComma(c.Tag), "tag %q", c.Tag)
 	}
+}
+
+func TestCombineTagsPreservesOrder(t *testing.T) {
+	assert.Equal(t, []string{"a", "b", "c"}, combineTags("a,b,c"))
+	assert.Equal(t, []string{"first", "second", "third"}, combineTags("first,second", "third"))
 }

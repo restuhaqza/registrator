@@ -18,27 +18,28 @@ func mapDefault(m map[string]string, key, default_ string) string {
 // Golang regexp module does not support /(?!\\),/ syntax for spliting by not escaped comma
 // Then this function is reproducing it
 func recParseEscapedComma(str string) []string {
-	if len(str) == 0 {
-		return []string{}
-	} else if str[0] == ',' {
-		return recParseEscapedComma(str[1:])
-	}
+	parts := make([]string, 0)
+	var part strings.Builder
 
-	offset := 0
-	for len(str[offset:]) > 0 {
-		index := strings.Index(str[offset:], ",")
-
-		if index == -1 {
-			break
-		} else if str[offset+index-1:offset+index] != "\\" {
-			return append(recParseEscapedComma(str[offset+index+1:]), str[:offset+index])
+	for i := 0; i < len(str); i++ {
+		switch {
+		case str[i] == '\\' && i+1 < len(str) && str[i+1] == ',':
+			part.WriteByte(',')
+			i++
+		case str[i] == ',':
+			if part.Len() > 0 {
+				parts = append(parts, part.String())
+				part.Reset()
+			}
+		default:
+			part.WriteByte(str[i])
 		}
-
-		str = str[:offset+index-1] + str[offset+index:]
-		offset += index
 	}
 
-	return []string{str}
+	if part.Len() > 0 {
+		parts = append(parts, part.String())
+	}
+	return parts
 }
 
 func combineTags(tagParts ...string) []string {

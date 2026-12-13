@@ -2,6 +2,9 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Added
+- etcd v3 support: `etcd://` falls back to the v3 API when v2 is not served, and `etcdv3://` forces it
+
 ### Changed
 - Updated `go-dockerclient`, `consul/api`, `go-cleanhttp`, `testify`, `jsonparser` and their transitive dependencies
 - Build with Go 1.27.5, including the Docker images (`golang:1.27.5-alpine3.25`, `alpine:3.25`)

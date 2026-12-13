@@ -1,7 +1,7 @@
 NAME=registrator
 VERSION=$(shell cat VERSION)
 DEV_RUN_OPTS ?= consul:
-REPO ?= gliderlabs/$(NAME)
+REPO ?= restuhaqza/$(NAME)
 RELEASE_TARGET ?= $(shell git rev-parse --abbrev-ref HEAD)
 
 dev:

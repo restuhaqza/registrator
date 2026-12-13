@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gliderlabs/registrator/bridge"
+	"github.com/restuhaqza/registrator/bridge"
 	"github.com/go-zookeeper/zk"
 )
 

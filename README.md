@@ -25,7 +25,7 @@ Latest tag always points to the latest release. There is also a `:master` tag
 and version tags to pin to specific releases.
 
 Images built from this fork are published to `ghcr.io/restuhaqza/registrator`
-with `latest`, `sha-<commit>` and release tags.
+with `master`, `sha-<commit>` and, for releases, `latest` and the version tag.
 
 ## Using Registrator
 

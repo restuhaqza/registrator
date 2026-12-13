@@ -46,9 +46,9 @@ jobs:
           version="$(cat VERSION)"
           docker tag "registrator:${version}" "${image}:sha-${GITHUB_SHA::7}"
           docker push "${image}:sha-${GITHUB_SHA::7}"
-          if [ "${GITHUB_REF_NAME}" = "master" ] || [ "${GITHUB_REF_NAME}" = "release" ]; then
-            docker tag "registrator:${version}" "${image}:latest"
-            docker push "${image}:latest"
+          if [ "${GITHUB_REF_NAME}" = "master" ]; then
+            docker tag "registrator:${version}" "${image}:master"
+            docker push "${image}:master"
           fi
       - uses: actions/upload-artifact@v7
         with:

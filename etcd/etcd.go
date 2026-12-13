@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gliderlabs/registrator/bridge"
-	"github.com/gliderlabs/registrator/etcdv2"
-	"github.com/gliderlabs/registrator/etcdv3"
+	"github.com/restuhaqza/registrator/bridge"
+	"github.com/restuhaqza/registrator/etcdv2"
+	"github.com/restuhaqza/registrator/etcdv3"
 )
 
 const (

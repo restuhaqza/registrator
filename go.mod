@@ -1,4 +1,4 @@
-module github.com/gliderlabs/registrator
+module github.com/restuhaqza/registrator
 
 go 1.26.10
 

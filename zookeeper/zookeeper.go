@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gliderlabs/registrator/bridge"
+	"github.com/restuhaqza/registrator/bridge"
 	"github.com/go-zookeeper/zk"
 )
 

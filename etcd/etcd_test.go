@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gliderlabs/registrator/bridge"
+	"github.com/restuhaqza/registrator/bridge"
 )
 
 type call struct {

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gliderlabs/registrator/bridge"
-	"github.com/gliderlabs/registrator/etcdv2"
+	"github.com/restuhaqza/registrator/bridge"
+	"github.com/restuhaqza/registrator/etcdv2"
 )
 
 func init() {

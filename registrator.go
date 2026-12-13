@@ -11,7 +11,7 @@ import (
 	"time"
 
 	dockerapi "github.com/fsouza/go-dockerclient"
-	"github.com/gliderlabs/registrator/bridge"
+	"github.com/restuhaqza/registrator/bridge"
 )
 
 var Version string

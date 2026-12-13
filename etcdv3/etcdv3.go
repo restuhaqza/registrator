@@ -62,6 +62,43 @@ func (c *Client) Delete(key string) error {
 	}, nil)
 }
 
+// KeyValue is one key and its stored value.
+type KeyValue struct {
+	Key   string
+	Value string
+}
+
+// List returns every value whose key starts with prefix.
+func (c *Client) List(prefix string) ([]KeyValue, error) {
+	var response struct {
+		KVs []struct {
+			Key   string `json:"key"`
+			Value string `json:"value"`
+		} `json:"kvs"`
+	}
+	body := map[string]string{
+		"key":       encode([]byte(prefix)),
+		"range_end": encode([]byte(prefix + "\x00")),
+	}
+	if err := c.post("/v3/kv/range", body, &response); err != nil {
+		return nil, err
+	}
+
+	values := make([]KeyValue, 0, len(response.KVs))
+	for _, kv := range response.KVs {
+		key, err := decodeString(kv.Key)
+		if err != nil {
+			return nil, err
+		}
+		value, err := decodeString(kv.Value)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, KeyValue{Key: key, Value: value})
+	}
+	return values, nil
+}
+
 // GrantLease creates a lease that expires after ttl seconds and returns its ID.
 func (c *Client) GrantLease(ttl int64) (int64, error) {
 	var response struct {
@@ -146,6 +183,14 @@ func (c *Client) request(url string, payload []byte) (body []byte, retry bool, e
 
 func encode(value []byte) string {
 	return base64.StdEncoding.EncodeToString(value)
+}
+
+func decodeString(value string) (string, error) {
+	decoded, err := base64.StdEncoding.DecodeString(value)
+	if err != nil {
+		return "", fmt.Errorf("etcd: invalid base64 value %q", value)
+	}
+	return string(decoded), nil
 }
 
 func errorMessage(body []byte) string {

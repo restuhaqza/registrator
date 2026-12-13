@@ -194,3 +194,28 @@ func decode(t *testing.T, value string) string {
 	}
 	return string(decoded)
 }
+
+func TestListRequestsThePrefixRange(t *testing.T) {
+	client, requests := newRecorder(t, func(recordedRequest) (int, string) {
+		return http.StatusOK, `{"kvs":[{"key":"L3NlcnZpY2VzL3dlYi9ob3N0OndlYjo4MA==","value":"MTAuMC4wLjE6ODA="}]}`
+	})
+
+	values, err := client.List("/services/")
+	if err != nil {
+		t.Fatalf("List returned an error: %v", err)
+	}
+	if len(values) != 1 || values[0].Key != "/services/web/host:web:80" || values[0].Value != "10.0.0.1:80" {
+		t.Fatalf("values = %+v", values)
+	}
+
+	request := (*requests)[0]
+	if request.path != "/v3/kv/range" {
+		t.Errorf("path = %q", request.path)
+	}
+	if key := decode(t, request.body["key"]); key != "/services/" {
+		t.Errorf("key = %q", key)
+	}
+	if end := decode(t, request.body["range_end"]); end != "/services/\x00" {
+		t.Errorf("range_end = %q", end)
+	}
+}

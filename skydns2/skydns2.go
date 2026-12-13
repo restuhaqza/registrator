@@ -1,6 +1,7 @@
 package skydns2
 
 import (
+	"encoding/json"
 	"log"
 	"net/url"
 	"strconv"
@@ -61,7 +62,38 @@ func (r *Skydns2Adapter) Refresh(service *bridge.Service) error {
 }
 
 func (r *Skydns2Adapter) Services() ([]*bridge.Service, error) {
-	return []*bridge.Service{}, nil
+	prefix := r.path + "/"
+	kvs, err := r.client.List(prefix)
+	if err != nil {
+		return []*bridge.Service{}, err
+	}
+
+	services := make([]*bridge.Service, 0, len(kvs))
+	for _, kv := range kvs {
+		relative := strings.TrimPrefix(kv.Key, prefix)
+		slash := strings.LastIndex(relative, "/")
+		if slash < 1 || slash == len(relative)-1 {
+			log.Println("skydns2: ignoring service with an unexpected key:", kv.Key)
+			continue
+		}
+
+		var record struct {
+			Host string `json:"host"`
+			Port int    `json:"port"`
+		}
+		if err := json.Unmarshal([]byte(kv.Value), &record); err != nil {
+			log.Println("skydns2: ignoring service with an invalid record:", kv.Key, err)
+			continue
+		}
+
+		services = append(services, &bridge.Service{
+			ID:   relative[slash+1:],
+			Name: relative[:slash],
+			IP:   record.Host,
+			Port: record.Port,
+		})
+	}
+	return services, nil
 }
 
 func (r *Skydns2Adapter) servicePath(service *bridge.Service) string {

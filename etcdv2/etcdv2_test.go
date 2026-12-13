@@ -226,3 +226,53 @@ func TestSyncClusterFallsBackToMachines(t *testing.T) {
 		t.Errorf("member endpoint handled %d requests, want 1", machinesHits)
 	}
 }
+
+func TestListReturnsLeafValues(t *testing.T) {
+	var path, query string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, query = r.URL.Path, r.URL.RawQuery
+		io.WriteString(w, `{"action":"get","node":{"key":"/services","dir":true,"nodes":[`+
+			`{"key":"/services/web","dir":true,"nodes":[`+
+			`{"key":"/services/web/host:web:80","value":"10.0.0.1:80"}]},`+
+			`{"key":"/services/db/host:db:5432","value":"10.0.0.2:5432"}]}}`)
+	}))
+	defer server.Close()
+
+	client := NewClient([]string{server.URL})
+	values, err := client.List("/services")
+	if err != nil {
+		t.Fatalf("List returned an error: %v", err)
+	}
+	if path != "/v2/keys/services" || query != "recursive=true" {
+		t.Errorf("request = %s?%s", path, query)
+	}
+	want := []KeyValue{
+		{Key: "/services/web/host:web:80", Value: "10.0.0.1:80"},
+		{Key: "/services/db/host:db:5432", Value: "10.0.0.2:5432"},
+	}
+	if len(values) != len(want) {
+		t.Fatalf("values = %+v", values)
+	}
+	for i := range want {
+		if values[i] != want[i] {
+			t.Errorf("values[%d] = %+v, want %+v", i, values[i], want[i])
+		}
+	}
+}
+
+func TestListMissingDirectoryIsEmpty(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		io.WriteString(w, `{"errorCode":100,"message":"Key not found","cause":"/services"}`)
+	}))
+	defer server.Close()
+
+	client := NewClient([]string{server.URL})
+	values, err := client.List("/services")
+	if err != nil {
+		t.Fatalf("List returned an error for a missing directory: %v", err)
+	}
+	if len(values) != 0 {
+		t.Errorf("values = %+v, want none", values)
+	}
+}

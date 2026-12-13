@@ -225,3 +225,82 @@ func decodeValue(t *testing.T, value string) string {
 	}
 	return string(decoded)
 }
+
+func TestServicesListsKeysFromV3(t *testing.T) {
+	key := "/services/web/host:web:80"
+	value := "127.0.0.1:18080"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/members", "/v2/machines":
+			http.NotFound(w, r)
+		case "/v3/kv/range":
+			fmt.Fprintf(w, `{"kvs":[{"key":%q,"value":%q}]}`,
+				base64.StdEncoding.EncodeToString([]byte(key)),
+				base64.StdEncoding.EncodeToString([]byte(value)))
+		default:
+			fmt.Fprint(w, `{}`)
+		}
+	}))
+	defer server.Close()
+
+	adapter := (&Factory{}).New(&url.URL{
+		Scheme: "etcd",
+		Host:   strings.TrimPrefix(server.URL, "http://"),
+		Path:   "/services",
+	})
+	if err := adapter.Ping(); err != nil {
+		t.Fatalf("Ping returned an error: %v", err)
+	}
+
+	services, err := adapter.Services()
+	if err != nil {
+		t.Fatalf("Services returned an error: %v", err)
+	}
+	if len(services) != 1 {
+		t.Fatalf("Services returned %d services, want 1: %+v", len(services), services)
+	}
+	got := services[0]
+	if got.ID != "host:web:80" || got.Name != "web" || got.IP != "127.0.0.1" || got.Port != 18080 {
+		t.Errorf("service = %+v", got)
+	}
+}
+
+func TestServicesListsKeysFromV2(t *testing.T) {
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/members":
+			fmt.Fprintf(w, `{"members":[{"clientURLs":[%q]}]}`, server.URL)
+		case "/v2/machines":
+			fmt.Fprint(w, server.URL)
+		case "/v2/keys/services":
+			fmt.Fprint(w, `{"action":"get","node":{"key":"/services","dir":true,"nodes":[`+
+				`{"key":"/services/web","dir":true,"nodes":[`+
+				`{"key":"/services/web/host:web:80","value":"127.0.0.1:18080"}]}]}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	adapter := (&Factory{}).New(&url.URL{
+		Scheme: "etcd",
+		Host:   strings.TrimPrefix(server.URL, "http://"),
+		Path:   "/services",
+	})
+	if err := adapter.Ping(); err != nil {
+		t.Fatalf("Ping returned an error: %v", err)
+	}
+
+	services, err := adapter.Services()
+	if err != nil {
+		t.Fatalf("Services returned an error: %v", err)
+	}
+	if len(services) != 1 {
+		t.Fatalf("Services returned %d services, want 1: %+v", len(services), services)
+	}
+	got := services[0]
+	if got.ID != "host:web:80" || got.Name != "web" || got.IP != "127.0.0.1" || got.Port != 18080 {
+		t.Errorf("service = %+v", got)
+	}
+}

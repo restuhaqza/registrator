@@ -24,6 +24,9 @@ jobs:
 
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
       - name: Set development version
@@ -33,6 +36,20 @@ jobs:
         run: make build
       - name: Smoke-test image
         run: docker run --rm "registrator:$(cat VERSION)" --version
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push image
+        if: github.event_name == 'push'
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY}"
+          version="$(cat VERSION)"
+          docker tag "registrator:${version}" "${image}:sha-${GITHUB_SHA::7}"
+          docker push "${image}:sha-${GITHUB_SHA::7}"
+          if [ "${GITHUB_REF_NAME}" = "master" ] || [ "${GITHUB_REF_NAME}" = "release" ]; then
+            docker tag "registrator:${version}" "${image}:latest"
+            docker push "${image}:latest"
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: registrator-image

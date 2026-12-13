@@ -24,6 +24,9 @@ Get the latest release, master, or any version of Registrator via [Docker Hub](h
 Latest tag always points to the latest release. There is also a `:master` tag
 and version tags to pin to specific releases.
 
+Images built from this fork are published to `ghcr.io/restuhaqza/registrator`
+with `latest`, `sha-<commit>` and release tags.
+
 ## Using Registrator
 
 The quickest way to see Registrator in action is our

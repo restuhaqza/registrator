@@ -172,15 +172,21 @@ func main() {
 	}
 
 	// Process Docker events
-	for msg := range events {
-		switch msg.Status {
-		case "start":
-			go b.Add(msg.ID)
-		case "die":
-			go b.RemoveOnExit(msg.ID)
-		}
-	}
+	dispatchEvents(events, b.Add, b.RemoveOnExit)
 
 	close(quit)
 	log.Fatal("Docker event loop closed") // todo: reconnect?
+}
+
+// dispatchEvents handles Docker events one at a time, in the order Docker
+// delivers them, so a stop cannot overtake the start of the same container.
+func dispatchEvents(events <-chan *dockerapi.APIEvents, add, remove func(string)) {
+	for msg := range events {
+		switch msg.Status {
+		case "start":
+			add(msg.ID)
+		case "die":
+			remove(msg.ID)
+		}
+	}
 }

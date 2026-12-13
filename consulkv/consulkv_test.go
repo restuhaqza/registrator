@@ -23,3 +23,15 @@ func TestMissingPrefixReturnsError(t *testing.T) {
 		t.Errorf("Ping error = %v, want the same prefix error", err)
 	}
 }
+
+func TestMalformedUnixURIReturnsError(t *testing.T) {
+	adapter := (&Factory{}).New(&url.URL{Scheme: "consulkv-unix", Path: "/tmp/consul.sock"})
+
+	err := adapter.Register(&bridge.Service{Name: "web", ID: "web-1"})
+	if err == nil {
+		t.Fatal("Register succeeded without a prefix separator")
+	}
+	if !strings.Contains(err.Error(), "consulkv-unix") {
+		t.Errorf("error = %q, want it to name the URI form", err)
+	}
+}

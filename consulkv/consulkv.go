@@ -23,12 +23,23 @@ type Factory struct{}
 func (f *Factory) New(uri *url.URL) bridge.RegistryAdapter {
 	config := consulapi.DefaultConfig()
 	path := uri.Path
+	var adapterErr error
+
 	if uri.Scheme == "consulkv-unix" {
 		spl := strings.SplitN(uri.Path, ":", 2)
-		config.Address, path = "unix://"+spl[0], spl[1]
+		if len(spl) != 2 {
+			adapterErr = errors.New("consulkv-unix: expected <socket>:<prefix>, e.g. consulkv-unix:///tmp/consul.sock:/prefix")
+		} else {
+			config.Address, path = "unix://"+spl[0], spl[1]
+		}
 	} else if uri.Host != "" {
 		config.Address = uri.Host
 	}
+
+	if adapterErr != nil {
+		return &ConsulKVAdapter{err: adapterErr}
+	}
+
 	client, err := consulapi.NewClient(config)
 	if err != nil {
 		log.Fatal("consulkv: ", uri.Scheme)

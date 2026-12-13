@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set development version
+        if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'release'
+        run: echo "build-${GITHUB_RUN_NUMBER}" > VERSION
+      - name: Build image
+        run: make build
+      - name: Smoke-test image
+        run: docker run --rm "registrator:$(cat VERSION)" --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: registrator-image
+          path: build/*.tgz
+          if-no-files-found: error

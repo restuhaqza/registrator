@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      RELEASE_TARGET: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: make build
+      - name: Create GitHub release
+        run: make release
